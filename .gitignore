@@ -1,0 +1,13 @@
+.vs/
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.log
+gallery.csv
+report.docx
+report.xlsx
