@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Виртуальная галерея искусства</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+<header class="top">
+    <div>
+        <p class="eyebrow">Лабораторная работа №3 · вариант 16</p>
+        <h1>Виртуальная галерея искусства</h1>
+        <p class="subtitle">Каталог работ, экспозиция и журнал действий</p>
+    </div>
+    <div class="stats">
+        <div class="stat"><span>{{ stats.total }}</span><small>работ в каталоге</small></div>
+        <div class="stat"><span>{{ stats.exhibited }}</span><small>в экспозиции</small></div>
+        <div class="stat"><span>{{ total_price }}</span><small>общая оценка, руб.</small></div>
+    </div>
+</header>
+
+<main class="layout">
+    <section class="catalog">
+        <div class="card">
+            <h2>Добавить работу</h2>
+            {% if error %}<div class="error">{{ error }}</div>{% endif %}
+            <form method="post" action="/artworks" class="add-form">
+                <label>Название
+                    <input type="text" name="title" maxlength="120" required
+                           placeholder="Например, «Утро в сосновом лесу»"
+                           value="{{ form.get('title', '') }}">
+                </label>
+                <label>Автор
+                    <input type="text" name="author" maxlength="120" required
+                           placeholder="Фамилия и имя художника"
+                           value="{{ form.get('author', '') }}">
+                </label>
+                <label>Год
+                    <input type="number" name="year" min="1000" max="{{ max_year }}" required
+                           value="{{ form.get('year', 2024) }}">
+                </label>
+                <label>Стиль
+                    <select name="style">
+                        {% for style in styles %}
+                        <option value="{{ style }}" {% if form.get('style') == style %}selected{% endif %}>{{ style }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Оценка, руб.
+                    <input type="text" name="price" inputmode="decimal" required
+                           placeholder="120000 или 120000,50"
+                           value="{{ form.get('price', '') }}">
+                </label>
+                <label>Статус
+                    <select name="status">
+                        {% for status in statuses %}
+                        <option value="{{ status }}" {% if form.get('status') == status %}selected{% endif %}>{{ status }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button type="submit" class="primary">Добавить в каталог</button>
+            </form>
+        </div>
+
+        <div class="card table-card">
+            <div class="card-head">
+                <h2>Каталог</h2>
+                <span>{{ artworks|length }} работ</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Название</th>
+                        <th>Автор</th>
+                        <th>Год</th>
+                        <th>Стиль</th>
+                        <th>Оценка, руб.</th>
+                        <th>Статус</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for artwork in artworks %}
+                    <tr>
+                        <td>{{ artwork.artwork_id }}</td>
+                        <td><strong>{{ artwork.title }}</strong></td>
+                        <td>{{ artwork.author }}</td>
+                        <td>{{ artwork.year }}</td>
+                        <td>{{ artwork.style }}</td>
+                        <td class="price">{{ artwork.price_text }}</td>
+                        <td><span class="status {{ 'on' if artwork.status == 'В экспозиции' else 'off' }}">{{ artwork.status }}</span></td>
+                        <td class="actions">
+                            <form method="post" action="/artworks/{{ artwork.artwork_id }}/status">
+                                <input type="hidden" name="status"
+                                       value="{{ 'В запаснике' if artwork.status == 'В экспозиции' else 'В экспозиции' }}">
+                                <button type="submit" class="small">
+                                    {{ 'В запасник' if artwork.status == 'В экспозиции' else 'В экспозицию' }}
+                                </button>
+                            </form>
+                            <form method="post" action="/artworks/{{ artwork.artwork_id }}/delete"
+                                  onsubmit="return confirm('Удалить работу «{{ artwork.title }}»?')">
+                                <button type="submit" class="small danger">Удалить</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" class="empty">Пока нет работ. Добавьте первую запись через форму.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <aside class="side">
+        <div class="card">
+            <h2>Активность за 7 дней</h2>
+            <div class="chart">
+                {% for item in chart %}
+                <div class="bar-column">
+                    <div class="bar-value">{{ item.count }}</div>
+                    <div class="bar" style="height: {{ [2, (item.count / max_count * 130)|int]|max }}px"></div>
+                    <div class="bar-label">{{ item.label }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Журнал действий</h2>
+            <ul class="log">
+                {% for activity in activities|reverse %}
+                <li>
+                    <span>{{ activity.created[8:10] }}.{{ activity.created[5:7] }} {{ activity.created[-8:] }}</span>
+                    <b>{{ activity.action }}</b>
+                    {{ activity.details }}
+                </li>
+                {% else %}
+                <li class="empty">Действий пока нет</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div class="card">
+            <h2>Распределение по стилям</h2>
+            <ul class="styles">
+                {% for name, count in style_counts.items() %}
+                <li><span>{{ name }}</span><b>{{ count }}</b></li>
+                {% endfor %}
+            </ul>
+        </div>
+    </aside>
+</main>
+
+<footer>
+    Панов Артём Андреевич, Б.ПИН.РИС-24.06. ТвГТУ, 2026.
+</footer>
+</body>
+</html>
