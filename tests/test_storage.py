@@ -1,3 +1,5 @@
+"""Проверки SQLite-хранилища."""
+
 from gallery.models import Artwork
 
 

@@ -11,8 +11,10 @@ from gallery.ui import MainWindow, apply_theme
 
 
 def main():
+    """Создать окно приложения и запустить цикл событий."""
     app = QApplication(sys.argv)
     app.setApplicationName("Виртуальная галерея искусства")
+    # тему задаём до создания окна, чтобы её сразу получили все элементы
     apply_theme(app)
     service = GalleryService(create_storage())
     window = MainWindow(service)

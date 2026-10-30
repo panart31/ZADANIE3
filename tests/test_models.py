@@ -1,3 +1,5 @@
+"""Проверки модели Artwork."""
+
 import pytest
 
 from gallery.exceptions import ValidationError

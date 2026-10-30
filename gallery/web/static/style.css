@@ -1,3 +1,4 @@
+/* общий фон и шрифт страницы */
 * {
     box-sizing: border-box;
 }
@@ -71,6 +72,7 @@ h1 {
     font-size: 12px;
 }
 
+/* две колонки: каталог и боковая панель */
 .layout {
     max-width: 1280px;
     margin: 0 auto;
@@ -204,6 +206,7 @@ button.danger {
     overflow-x: auto;
 }
 
+/* таблица каталога */
 table {
     width: 100%;
     border-collapse: collapse;
@@ -276,6 +279,7 @@ td.price {
     text-align: center;
 }
 
+/* столбчатый график на css */
 .chart {
     display: flex;
     align-items: flex-end;

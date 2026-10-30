@@ -1,3 +1,5 @@
+"""Проверки главного окна."""
+
 from gallery.ui import MainWindow
 
 

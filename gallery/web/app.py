@@ -26,6 +26,7 @@ def create_app(storage=None):
 
     @asynccontextmanager
     async def lifespan(app):
+        # при остановке приложения закрываем хранилище
         yield
         service.close()
 
@@ -34,6 +35,7 @@ def create_app(storage=None):
     app.state.service = service
 
     def render(request, error="", status_code=200, form=None):
+        """Собрать страницу с текущими данными."""
         artworks = service.list_artworks()
         stats = service.stats()
         activities = service.activities(20)
@@ -62,6 +64,7 @@ def create_app(storage=None):
 
     @app.get("/")
     def index(request: Request, error: str = ""):
+        """Главная страница каталога."""
         return render(request, error)
 
     @app.post("/artworks")
@@ -74,10 +77,12 @@ def create_app(storage=None):
         price: str = Form(""),
         status: str = Form("В запаснике"),
     ):
+        """Добавить работу из HTML-формы."""
         form = {
             "title": title, "author": author, "year": year,
             "style": style, "price": price, "status": status,
         }
+        # форма приходит строками, поэтому числа переводим отдельно
         try:
             year_value = int(year)
         except ValueError:
@@ -89,11 +94,14 @@ def create_app(storage=None):
         try:
             service.add_artwork(title, author, year_value, style, price_value, status)
         except GalleryError as error:
+            # ошибку показываем на той же странице, введённые поля сохраняем
             return render(request, str(error), 400, form)
+        # после POST перенаправляем, чтобы форма не отправлялась повторно
         return RedirectResponse("/", status_code=303)
 
     @app.post("/artworks/{artwork_id}/status")
     def change_status(artwork_id: int, status: str = Form(...)):
+        """Сменить статус работы из веб-формы."""
         try:
             service.set_status(artwork_id, status)
         except GalleryError as error:
@@ -102,6 +110,7 @@ def create_app(storage=None):
 
     @app.post("/artworks/{artwork_id}/delete")
     def delete_artwork(artwork_id: int):
+        """Удалить работу из веб-каталога."""
         try:
             service.remove_artwork(artwork_id)
         except GalleryError as error:
@@ -110,6 +119,7 @@ def create_app(storage=None):
 
     @app.get("/health")
     def health():
+        """Проверка, что веб-сервис запущен."""
         return {"status": "ok"}
 
     return app

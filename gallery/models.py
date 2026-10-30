@@ -39,6 +39,7 @@ class Artwork:
         self.artwork_id = artwork_id
         self.created = created or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    # все текстовые поля проверяются одной функцией
     @property
     def title(self):
         return self._title
@@ -61,8 +62,10 @@ class Artwork:
 
     @year.setter
     def year(self, value):
+        # bool в python тоже считается int, поэтому его проверяем отдельно
         if isinstance(value, bool) or not isinstance(value, int):
             raise ValidationError("год должен быть целым числом")
+        # год не может быть раньше 1000 и позже текущего года
         if not (MIN_YEAR <= value <= MAX_YEAR):
             raise ValidationError(f"год должен быть от {MIN_YEAR} до {MAX_YEAR}")
         self._year = value
@@ -73,6 +76,7 @@ class Artwork:
 
     @style.setter
     def style(self, value):
+        # стиль выбирается только из справочника
         if value not in STYLES:
             raise ValidationError("неизвестный стиль")
         self._style = value
@@ -83,6 +87,7 @@ class Artwork:
 
     @price.setter
     def price(self, value):
+        # nan и бесконечность не дадут нормально посчитать сумму
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValidationError("оценка должна быть числом")
         if not math.isfinite(value) or value < 0:
@@ -103,6 +108,7 @@ class Artwork:
     def price_text(self):
         return format_price(self.price)
 
+    # общая проверка названия и автора
     @staticmethod
     def _check_text(value, field):
         if not isinstance(value, str):

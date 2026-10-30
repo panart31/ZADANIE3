@@ -20,7 +20,9 @@ class GalleryService:
         self.storage = storage
 
     def add_artwork(self, title, author, year, style, price, status="В запаснике"):
+        """Добавить работу и записать действие в журнал."""
         artwork = Artwork(title, author, year, style, price, status)
+        # одинаковые название и автор считаем дубликатом
         if self.storage.find_by_title_author(artwork.title, artwork.author):
             raise DuplicateArtworkError("такая работа уже есть в каталоге")
         artwork.artwork_id = self.storage.add_artwork(artwork)
@@ -28,6 +30,7 @@ class GalleryService:
         return artwork
 
     def remove_artwork(self, artwork_id):
+        """Удалить работу по id."""
         artwork = self.storage.get_artwork(artwork_id)
         if artwork is None:
             raise ArtworkNotFoundError("работа не найдена")
@@ -36,6 +39,7 @@ class GalleryService:
         self.storage.add_activity("Удаление", f"{artwork.title} — {artwork.author}")
 
     def set_status(self, artwork_id, status):
+        """Перевести работу в другой статус."""
         if status not in STATUSES:
             raise ValidationError("неизвестный статус работы")
         artwork = self.storage.get_artwork(artwork_id)
@@ -50,15 +54,19 @@ class GalleryService:
         return artwork
 
     def get_artwork(self, artwork_id):
+        """Получить работу по id."""
         return self.storage.get_artwork(artwork_id)
 
     def list_artworks(self, style=None, search=""):
+        """Список работ с фильтром по стилю и поиском."""
         return self.storage.list_artworks(style, search)
 
     def activities(self, limit=50):
+        """Последние действия для журнала."""
         return self.storage.list_activities(limit)
 
     def stats(self):
+        """Количество работ и общая оценка."""
         artworks = self.storage.list_artworks()
         return {
             "total": len(artworks),
@@ -68,15 +76,18 @@ class GalleryService:
         }
 
     def style_counts(self):
+        """Сколько работ в каждом стиле."""
         counts = {style: 0 for style in STYLES}
         for artwork in self.storage.list_artworks():
             counts[artwork.style] += 1
         return counts
 
     def activity_by_day(self, days=7):
+        """Количество действий по дням для графика."""
         today = date.today()
         first_day = today - timedelta(days=days - 1)
         counts = {}
+        # для недельного графика достаточно последних 1000 записей
         for activity in self.storage.list_activities(1000):
             day = activity.created[:10]
             counts[day] = counts.get(day, 0) + 1
@@ -91,8 +102,10 @@ class GalleryService:
         return result
 
     def export_csv(self, path):
+        """Сохранить каталог в CSV."""
         artworks = self.storage.list_artworks()
         try:
+            # utf-8-sig нужен, чтобы excel правильно открыл русские буквы
             with open(path, "w", newline="", encoding="utf-8-sig") as file:
                 writer = csv.writer(file, delimiter=";")
                 writer.writerow([

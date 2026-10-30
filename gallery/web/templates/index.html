@@ -23,6 +23,7 @@
 
 <main class="layout">
     <section class="catalog">
+        <!-- форма новой работы -->
         <div class="card">
             <h2>Добавить работу</h2>
             {% if error %}<div class="error">{{ error }}</div>{% endif %}
@@ -64,6 +65,7 @@
             </form>
         </div>
 
+        <!-- таблица каталога и кнопки действий -->
         <div class="card table-card">
             <div class="card-head">
                 <h2>Каталог</h2>
@@ -116,6 +118,7 @@
         </div>
     </section>
 
+    <!-- сводка, график и журнал -->
     <aside class="side">
         <div class="card">
             <h2>Активность за 7 дней</h2>

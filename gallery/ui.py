@@ -70,6 +70,7 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def _build_menu(self):
+        """Создать меню «Файл», «Вид» и «Справка»."""
         file_menu = self.menuBar().addMenu("Файл")
         export_action = QAction("Экспорт в CSV...", self)
         export_action.triggered.connect(self.export_csv)
@@ -90,6 +91,7 @@ class MainWindow(QMainWindow):
         help_menu.addAction(about_action)
 
     def _build_ui(self):
+        """Собрать заголовок, форму, таблицу и боковую панель."""
         central = QWidget()
         layout = QVBoxLayout(central)
         layout.setContentsMargins(14, 10, 14, 10)
@@ -115,6 +117,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Готово")
 
     def _make_form(self):
+        """Форма для добавления новой работы."""
         group = QGroupBox("Новая работа")
         row = QHBoxLayout(group)
         row.setSpacing(14)
@@ -169,6 +172,7 @@ class MainWindow(QMainWindow):
         buttons.addWidget(clear_button)
         row.addLayout(buttons)
 
+        # общий стиль формы и кнопки добавления
         self.setStyleSheet(
             """
             QGroupBox {
@@ -197,6 +201,7 @@ class MainWindow(QMainWindow):
         return group
 
     def _make_catalog(self):
+        """Таблица каталога, фильтр и кнопки статусов."""
         widget = QWidget()
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -228,6 +233,7 @@ class MainWindow(QMainWindow):
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        # служебные колонки фиксированы, название и автор растягиваются
         widths = {0: 46, 3: 60, 4: 145, 5: 120, 6: 140}
         for column, width in widths.items():
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
@@ -252,6 +258,7 @@ class MainWindow(QMainWindow):
         return widget
 
     def _make_side_panel(self):
+        """Сводка, график активности и журнал действий."""
         widget = QWidget()
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -286,6 +293,7 @@ class MainWindow(QMainWindow):
         return widget
 
     def refresh(self):
+        """Обновить все части окна после изменения данных."""
         self.refresh_table()
         stats = self.service.stats()
         self.stats_label.setText(
@@ -298,6 +306,7 @@ class MainWindow(QMainWindow):
         self.update_log()
 
     def refresh_table(self):
+        """Перечитать работы и заполнить таблицу."""
         selected = self.selected_id()
         style = self.filter_style.currentText()
         if style == "Все стили":
@@ -321,6 +330,7 @@ class MainWindow(QMainWindow):
                 if column in (0, 3, 5):
                     item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 if column == 6:
+                    # статусы различаем цветом, чтобы таблица читалась быстрее
                     color = "#2f6b4f" if artwork.status == "В экспозиции" else "#8a6d3b"
                     item.setForeground(QColor(color))
                 self.table.setItem(row, column, item)
@@ -333,9 +343,11 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Показано работ: {len(artworks)}", 3000)
 
     def update_chart(self):
+        """Перестроить столбчатый график за последние семь дней."""
         data = self.service.activity_by_day(7)
         counts = [item["count"] for item in data]
 
+        # старые серии и оси удаляем, иначе они будут накапливаться
         self.chart.removeAllSeries()
         for axis in self.chart.axes():
             self.chart.removeAxis(axis)
@@ -361,6 +373,7 @@ class MainWindow(QMainWindow):
         series.attachAxis(axis_y)
 
     def update_log(self):
+        """Показать последние действия в журнале."""
         self.log_view.clear()
         for activity in self.service.activities(50):
             date_text = f"{activity.created[8:10]}.{activity.created[5:7]}"
@@ -372,6 +385,7 @@ class MainWindow(QMainWindow):
         scroll.setValue(scroll.maximum())
 
     def selected_id(self):
+        """Вернуть id выбранной работы или None."""
         row = self.table.currentRow()
         if row < 0:
             return None
@@ -379,6 +393,7 @@ class MainWindow(QMainWindow):
         return int(item.text()) if item else None
 
     def add_artwork(self):
+        """Прочитать форму и добавить работу в каталог."""
         try:
             artwork = self.service.add_artwork(
                 self.title_edit.text(),
@@ -397,6 +412,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Добавлено: {artwork.title}", 5000)
 
     def change_status(self, status):
+        """Сменить статус выбранной работы."""
         artwork_id = self.selected_id()
         if artwork_id is None:
             QMessageBox.information(self, "Статус", "Сначала выберите работу в таблице")
@@ -409,6 +425,7 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def delete_artwork(self):
+        """Удалить выбранную работу после подтверждения."""
         artwork_id = self.selected_id()
         if artwork_id is None:
             QMessageBox.information(self, "Удаление", "Сначала выберите работу в таблице")
@@ -434,6 +451,7 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def export_csv(self):
+        """Выбрать файл и выгрузить туда каталог."""
         path, _ = QFileDialog.getSaveFileName(
             self, "Экспорт в CSV", "gallery.csv", "CSV (*.csv)"
         )
@@ -449,6 +467,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Экспорт", f"Файл сохранён:\n{path}")
 
     def clear_form(self):
+        """Очистить поля формы."""
         self.title_edit.clear()
         self.author_edit.clear()
         self.year_spin.setValue(2024)
@@ -456,6 +475,7 @@ class MainWindow(QMainWindow):
         self.title_edit.setFocus()
 
     def show_about(self):
+        """Показать сведения о программе."""
         QMessageBox.about(
             self,
             "О программе",
@@ -465,5 +485,6 @@ class MainWindow(QMainWindow):
         )
 
     def closeEvent(self, event):
+        """Закрыть хранилище вместе с окном."""
         self.service.close()
         super().closeEvent(event)

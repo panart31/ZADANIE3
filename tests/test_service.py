@@ -1,3 +1,5 @@
+"""Проверки бизнес-логики GalleryService."""
+
 import pytest
 
 from gallery.exceptions import (

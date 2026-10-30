@@ -64,11 +64,13 @@ class SQLiteStorage(Storage):
 
     def __init__(self, path="gallery.db"):
         self.path = str(path)
+        # папку создаём заранее, иначе sqlite не сможет создать файл
         folder = Path(self.path).parent
         if str(folder) not in ("", "."):
             folder.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
+    # соединение живёт одну операцию и всегда закрывается
     @contextmanager
     def _connect(self):
         conn = sqlite3.connect(self.path)
@@ -84,6 +86,7 @@ class SQLiteStorage(Storage):
 
     def _init_db(self):
         with self._connect() as conn:
+            # executescript создаёт сразу обе таблицы
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS artworks (
@@ -146,7 +149,8 @@ class SQLiteStorage(Storage):
         return self._to_artwork(row) if row else None
 
     def find_by_title_author(self, title, author):
-        # sqlite не приводит кириллицу к нижнему регистру, поэтому сравниваем в python
+        # sqlite не приводит кириллицу к нижнему регистру,
+        # поэтому сравниваем названия и авторов в python
         with self._connect() as conn:
             rows = conn.execute("SELECT * FROM artworks").fetchall()
         for row in rows:
@@ -166,6 +170,7 @@ class SQLiteStorage(Storage):
         with self._connect() as conn:
             rows = conn.execute(query, params).fetchall()
         artworks = [self._to_artwork(row) for row in rows]
+        # поиск по русским буквам тоже делаем в python
         if search:
             term = search.casefold()
             artworks = [
@@ -190,6 +195,7 @@ class SQLiteStorage(Storage):
             return cursor.rowcount > 0
 
     def add_activity(self, action, details):
+        # для журнала достаточно строки с датой и временем
         created = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with self._connect() as conn:
             conn.execute(
@@ -210,6 +216,8 @@ class SQLiteStorage(Storage):
 
 class PostgresStorage(Storage):
     """Хранилище на PostgreSQL для веб-версии в Docker."""
+
+    # запросы те же, что в sqlite, но с плейсхолдерами %s
 
     def __init__(self, dsn):
         if psycopg is None:
@@ -359,6 +367,7 @@ class PostgresStorage(Storage):
 
 def create_storage():
     """Выбрать хранилище по переменным окружения."""
+    # в docker compose задаётся DATABASE_URL, локально остаётся sqlite
     url = os.getenv("DATABASE_URL", "").strip()
     if url:
         return PostgresStorage(url)

@@ -1,5 +1,8 @@
+"""Общие фикстуры для тестов."""
+
 import os
 
+# тесты интерфейса запускаются без реального экрана
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
