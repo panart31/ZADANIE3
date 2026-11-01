@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSizeGrip,
     QSpinBox,
     QSplitter,
     QTableWidget,
@@ -67,13 +68,39 @@ QMainWindow, QWidget {
     font-family: "Segoe UI";
     font-size: 10pt;
 }
+QLabel {
+    background: transparent;
+}
 QMenuBar {
     background: #f5f1e8;
-    padding: 2px 6px;
+    padding: 2px 8px;
+    border-bottom: 1px solid #e9e1d2;
+}
+QMenuBar::item {
+    padding: 5px 10px;
+    border-radius: 5px;
 }
 QMenuBar::item:selected {
     background: #e7dfd0;
-    border-radius: 4px;
+}
+QMenu {
+    background: #fffdf8;
+    border: 1px solid #ddd5c6;
+    border-radius: 8px;
+    padding: 5px;
+}
+QMenu::item {
+    padding: 6px 24px 6px 12px;
+    border-radius: 6px;
+}
+QMenu::item:selected {
+    background: #dcebe2;
+    color: #1f3d33;
+}
+QMenu::separator {
+    height: 1px;
+    background: #e9e1d2;
+    margin: 5px 8px;
 }
 QGroupBox {
     background: #fffdf8;
@@ -154,7 +181,8 @@ QStatusBar {
     color: #6b6458;
 }
 QLabel#appTitle {
-    font-size: 20pt;
+    font-family: "Georgia";
+    font-size: 22pt;
     font-weight: 600;
     color: #2b2822;
 }
@@ -195,6 +223,49 @@ QScrollBar::add-line, QScrollBar::sub-line {
 QScrollBar::add-page, QScrollBar::sub-page {
     background: transparent;
 }
+QComboBox QAbstractItemView {
+    background: #fffdf8;
+    border: 1px solid #d8d0c1;
+    border-radius: 8px;
+    padding: 4px;
+    outline: none;
+    selection-background-color: #dcebe2;
+    selection-color: #1f3d33;
+}
+QComboBox QAbstractItemView::item {
+    padding: 6px 10px;
+    border-radius: 6px;
+    min-height: 22px;
+}
+QWidget#titleBar {
+    background: #fffdf8;
+    border-bottom: 1px solid #e3dbcc;
+}
+QLabel#titleMark {
+    background: #2f5d50;
+    color: #fffdf8;
+    border-radius: 13px;
+    font-family: "Georgia";
+    font-size: 12pt;
+}
+QLabel#titleText {
+    color: #4a4438;
+    font-size: 10pt;
+}
+QPushButton#minBtn, QPushButton#maxBtn, QPushButton#closeBtn {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: #4a4438;
+    padding: 0;
+}
+QPushButton#minBtn:hover, QPushButton#maxBtn:hover {
+    background: #efe8db;
+}
+QPushButton#closeBtn:hover {
+    background: #e8c8c2;
+    color: #7a2a1e;
+}
 QToolTip {
     background: #2b2822;
     color: #fffdf8;
@@ -204,6 +275,59 @@ QToolTip {
 """
 
 
+class TitleBar(QWidget):
+    """Своя полоса заголовка вместо стандартной рамки Windows."""
+
+    def __init__(self, window, title):
+        super().__init__(window)
+        self.window = window
+        self._offset = None
+        self.setObjectName("titleBar")
+        self.setFixedHeight(44)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(14, 0, 10, 0)
+        layout.setSpacing(10)
+
+        mark = QLabel("Г")
+        mark.setObjectName("titleMark")
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark.setFixedSize(26, 26)
+        layout.addWidget(mark)
+
+        text = QLabel(title)
+        text.setObjectName("titleText")
+        layout.addWidget(text)
+        layout.addStretch(1)
+
+        for symbol, slot, name in (("–", window.showMinimized, "minBtn"),
+                                   ("□", window.toggle_max, "maxBtn"),
+                                   ("✕", window.close, "closeBtn")):
+            button = QPushButton(symbol)
+            button.setObjectName(name)
+            button.setFixedSize(34, 26)
+            button.clicked.connect(slot)
+            layout.addWidget(button)
+
+    # окно перетаскивается за заголовок, как у обычных программ
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._offset = (event.globalPosition().toPoint()
+                            - self.window.frameGeometry().topLeft())
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self._offset is not None and not self.window.isMaximized():
+            self.window.move(event.globalPosition().toPoint() - self._offset)
+            event.accept()
+
+    def mouseReleaseEvent(self, event):
+        self._offset = None
+
+    def mouseDoubleClickEvent(self, event):
+        self.window.toggle_max()
+
+
 class MainWindow(QMainWindow):
     """Окно с формой, таблицей, графиком и журналом."""
 
@@ -211,11 +335,23 @@ class MainWindow(QMainWindow):
         super().__init__(parent)
         self.service = service
         self.setWindowTitle("Виртуальная галерея искусства — вариант 16")
+        # рисуем свою полосу заголовка, поэтому системная рамка не нужна
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        self._normal_geometry = None
         self._place_window()
         self.setStyleSheet(STYLE_SHEET)
         self._build_menu()
         self._build_ui()
         self.refresh()
+
+    def toggle_max(self):
+        """Развернуть окно или вернуть прежний размер."""
+        if self._normal_geometry is None:
+            self._normal_geometry = self.geometry()
+            self.setGeometry(QApplication.primaryScreen().availableGeometry())
+        else:
+            self.setGeometry(self._normal_geometry)
+            self._normal_geometry = None
 
     def _place_window(self):
         """Подогнать окно под экран и поставить по центру."""
@@ -249,29 +385,46 @@ class MainWindow(QMainWindow):
 
     def _build_ui(self):
         """Собрать заголовок, форму, таблицу и боковую панель."""
+        # своя шапка вместе с меню: сначала заголовок, под ним «Файл / Вид / Справка»
+        header = QWidget()
+        header_layout = QVBoxLayout(header)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setSpacing(0)
+        header_layout.addWidget(
+            TitleBar(self, "Виртуальная галерея искусства — вариант 16"))
+        header_layout.addWidget(self.menuBar())
+        self.setMenuWidget(header)
+
         central = QWidget()
         layout = QVBoxLayout(central)
-        layout.setContentsMargins(14, 10, 14, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        body = QVBoxLayout()
+        body.setContentsMargins(16, 12, 16, 10)
+        body.setSpacing(8)
+        layout.addLayout(body)
 
         title = QLabel("Виртуальная галерея искусства")
         title.setObjectName("appTitle")
-        layout.addWidget(title)
+        body.addWidget(title)
 
         subtitle = QLabel("Каталог работ, экспозиция и журнал действий")
         subtitle.setObjectName("appSubtitle")
-        layout.addWidget(subtitle)
+        body.addWidget(subtitle)
 
-        layout.addWidget(self._make_form())
+        body.addWidget(self._make_form())
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(self._make_catalog())
         splitter.addWidget(self._make_side_panel())
         splitter.setSizes([790, 430])
-        layout.addWidget(splitter, 1)
+        body.addWidget(splitter, 1)
 
         self.setCentralWidget(central)
         self.statusBar().showMessage("Готово")
+        # уголок в правом нижнем углу — окно можно растянуть мышью
+        self.statusBar().addPermanentWidget(QSizeGrip(self))
 
     def _make_form(self):
         """Форма для добавления новой работы."""
@@ -369,10 +522,15 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         # служебные колонки фиксированы, название и автор растягиваются
-        widths = {0: 46, 3: 60, 4: 145, 5: 120, 6: 140}
+        widths = {0: 58, 3: 72, 4: 150, 5: 125, 6: 140}
         for column, width in widths.items():
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             self.table.setColumnWidth(column, width)
+        # текст в заголовках по левому краю, числа — по правому, как в ячейках
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        for column in (0, 3, 5):
+            item = self.table.horizontalHeaderItem(column)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(self.table, 1)
 
         buttons = QHBoxLayout()
@@ -411,12 +569,13 @@ class MainWindow(QMainWindow):
         self.chart = QChart()
         self.chart.setTitle("Операции за последние 7 дней")
         self.chart.legend().setVisible(False)
-        # фон графика в тон карточкам, сетка еле заметная
-        self.chart.setBackgroundBrush(QColor("#fffdf8"))
-        self.chart.setBackgroundPen(QColor("#fffdf8"))
+        # фон графика прозрачный, чтобы просвечивала карточка
+        self.chart.setBackgroundBrush(Qt.BrushStyle.NoBrush)
+        self.chart.setBackgroundPen(Qt.PenStyle.NoPen)
         self.chart.setTitleBrush(QColor("#6b6458"))
         self.chart.setAnimationOptions(QChart.AnimationOption.SeriesAnimations)
         self.chart_view = QChartView(self.chart)
+        self.chart_view.setStyleSheet("background: transparent;")
         self.chart_view.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.chart_view.setMinimumHeight(220)
         chart_layout.addWidget(self.chart_view)
@@ -436,11 +595,12 @@ class MainWindow(QMainWindow):
         """Обновить все части окна после изменения данных."""
         self.refresh_table()
         stats = self.service.stats()
+        total = f"{stats['total_price']:,.2f}".replace(",", " ").replace(".", ",")
         self.stats_label.setText(
             f"Всего работ: {stats['total']}\n"
             f"В экспозиции: {stats['exhibited']}\n"
             f"В запаснике: {stats['stored']}\n"
-            f"Общая оценка: {stats['total_price']:,.2f} руб.".replace(",", " ")
+            f"Общая оценка: {total} руб."
         )
         self.update_chart()
         self.update_log()

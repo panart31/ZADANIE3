@@ -33,8 +33,8 @@ def test_valid_artwork():
 def test_str_and_price_text():
     artwork = make_artwork()
     assert "«Утро в сосновом лесу»" in str(artwork)
-    assert "1 200 000.00" in str(artwork)
-    assert artwork.price_text == "1 200 000.00"
+    assert "1 200 000,00" in str(artwork)
+    assert artwork.price_text == "1 200 000,00"
 
 
 def test_repr():

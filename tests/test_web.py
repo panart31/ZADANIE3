@@ -36,7 +36,7 @@ def test_add_artwork(client):
     response = client.post("/artworks", data=add_form(), follow_redirects=True)
     assert response.status_code == 200
     assert "Утро в сосновом лесу" in response.text
-    assert "1 200 000.50" in response.text
+    assert "1 200 000,50" in response.text
 
 
 def test_add_invalid(client):

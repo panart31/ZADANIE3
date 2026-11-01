@@ -21,8 +21,8 @@ MAX_YEAR = datetime.now().year
 
 
 def format_price(value):
-    """Стоимость с пробелами между тысячами."""
-    return f"{value:,.2f}".replace(",", " ")
+    """Стоимость с пробелами между тысячами и запятой в дробной части."""
+    return f"{value:,.2f}".replace(",", " ").replace(".", ",")
 
 
 class Artwork:
