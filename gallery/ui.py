@@ -9,9 +9,10 @@ from PySide6.QtCharts import (
     QChartView,
     QValueAxis,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QFont, QPainter, QPalette
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
@@ -57,6 +58,152 @@ def apply_theme(app):
     app.setPalette(light_palette())
 
 
+# общий стиль: карточки со скруглением, тонкие полосы прокрутки,
+# спокойные цвета в тон галерейной гамме
+STYLE_SHEET = """
+QMainWindow, QWidget {
+    background: #f5f1e8;
+    color: #2b2822;
+    font-family: "Segoe UI";
+    font-size: 10pt;
+}
+QMenuBar {
+    background: #f5f1e8;
+    padding: 2px 6px;
+}
+QMenuBar::item:selected {
+    background: #e7dfd0;
+    border-radius: 4px;
+}
+QGroupBox {
+    background: #fffdf8;
+    border: 1px solid #ddd5c6;
+    border-radius: 10px;
+    margin-top: 14px;
+    padding: 14px 10px 10px;
+    font-weight: 600;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 14px;
+    padding: 0 6px;
+    color: #6b6458;
+}
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {
+    background: #fffdf8;
+    border: 1px solid #d8d0c1;
+    border-radius: 7px;
+    padding: 6px 8px;
+    selection-background-color: #cfe2d9;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+    border: 1px solid #2f5d50;
+}
+QComboBox::drop-down, QSpinBox::up-button, QDoubleSpinBox::up-button {
+    border: none;
+    width: 18px;
+}
+QPushButton {
+    background: #fffdf8;
+    border: 1px solid #d8d0c1;
+    border-radius: 7px;
+    padding: 7px 14px;
+}
+QPushButton:hover {
+    background: #efe8db;
+}
+QPushButton:pressed {
+    background: #e3d9c7;
+}
+QPushButton#addButton {
+    background: #2f5d50;
+    color: white;
+    border: none;
+}
+QPushButton#addButton:hover {
+    background: #35695a;
+}
+QTableWidget {
+    background: #fffdf8;
+    alternate-background-color: #f8f4ea;
+    border: 1px solid #ddd5c6;
+    border-radius: 10px;
+    gridline-color: transparent;
+}
+QTableWidget::item {
+    padding: 6px;
+}
+QTableWidget::item:selected {
+    background: #d9e6df;
+    color: #1f3d33;
+}
+QHeaderView::section {
+    background: #f0eadd;
+    color: #6b6458;
+    border: none;
+    padding: 8px 6px;
+    font-weight: 600;
+}
+QPlainTextEdit {
+    background: #fffdf8;
+    border: 1px solid #ddd5c6;
+    border-radius: 8px;
+    padding: 6px;
+}
+QStatusBar {
+    color: #6b6458;
+}
+QLabel#appTitle {
+    font-size: 20pt;
+    font-weight: 600;
+    color: #2b2822;
+}
+QLabel#appSubtitle {
+    color: #6b6458;
+}
+QLabel#statsLabel {
+    font-size: 11pt;
+    line-height: 150%;
+}
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 4px 2px 4px 0;
+}
+QScrollBar::handle:vertical {
+    background: #cfc7b8;
+    border-radius: 4px;
+    min-height: 32px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #b9b0a0;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0 4px 2px 4px;
+}
+QScrollBar::handle:horizontal {
+    background: #cfc7b8;
+    border-radius: 4px;
+    min-width: 32px;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}
+QToolTip {
+    background: #2b2822;
+    color: #fffdf8;
+    border: none;
+    padding: 4px 8px;
+}
+"""
+
+
 class MainWindow(QMainWindow):
     """Окно с формой, таблицей, графиком и журналом."""
 
@@ -64,10 +211,20 @@ class MainWindow(QMainWindow):
         super().__init__(parent)
         self.service = service
         self.setWindowTitle("Виртуальная галерея искусства — вариант 16")
-        self.resize(1280, 820)
+        self._place_window()
+        self.setStyleSheet(STYLE_SHEET)
         self._build_menu()
         self._build_ui()
         self.refresh()
+
+    def _place_window(self):
+        """Подогнать окно под экран и поставить по центру."""
+        screen = QApplication.primaryScreen().availableGeometry()
+        width = min(max(1200, screen.width() - 120), 1420)
+        height = min(max(760, screen.height() - 120), 880)
+        self.resize(width, height)
+        self.move(screen.x() + (screen.width() - width) // 2,
+                  screen.y() + (screen.height() - height) // 2)
 
     def _build_menu(self):
         """Создать меню «Файл», «Вид» и «Справка»."""
@@ -98,11 +255,11 @@ class MainWindow(QMainWindow):
         layout.setSpacing(8)
 
         title = QLabel("Виртуальная галерея искусства")
-        title.setFont(QFont("Segoe UI", 20, QFont.Weight.Bold))
+        title.setObjectName("appTitle")
         layout.addWidget(title)
 
         subtitle = QLabel("Каталог работ, экспозиция и журнал действий")
-        subtitle.setStyleSheet("color: #6b6458;")
+        subtitle.setObjectName("appSubtitle")
         layout.addWidget(subtitle)
 
         layout.addWidget(self._make_form())
@@ -171,33 +328,6 @@ class MainWindow(QMainWindow):
         buttons.addWidget(self.add_button)
         buttons.addWidget(clear_button)
         row.addLayout(buttons)
-
-        # общий стиль формы и кнопки добавления
-        self.setStyleSheet(
-            """
-            QGroupBox {
-                border: 1px solid #c9c2b4;
-                border-radius: 5px;
-                margin-top: 8px;
-                padding-top: 10px;
-                font-weight: bold;
-            }
-            QGroupBox::title {
-                subcontrol-origin: margin;
-                left: 10px;
-                padding: 0 4px;
-            }
-            QPushButton {
-                padding: 6px 12px;
-            }
-            QPushButton#addButton {
-                background: #2f5d50;
-                color: white;
-                border: none;
-                border-radius: 4px;
-            }
-            """
-        )
         return group
 
     def _make_catalog(self):
@@ -217,7 +347,12 @@ class MainWindow(QMainWindow):
         filters.addWidget(QLabel("Поиск:"))
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText("название или автор")
-        self.search_edit.textChanged.connect(self.refresh_table)
+        # поиск срабатывает не на каждую букву, а после паузы
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(200)
+        self._search_timer.timeout.connect(self.refresh_table)
+        self.search_edit.textChanged.connect(lambda text: self._search_timer.start())
         filters.addWidget(self.search_edit, 1)
         layout.addLayout(filters)
 
@@ -266,6 +401,7 @@ class MainWindow(QMainWindow):
         stats_group = QGroupBox("Сводка")
         stats_layout = QVBoxLayout(stats_group)
         self.stats_label = QLabel()
+        self.stats_label.setObjectName("statsLabel")
         self.stats_label.setWordWrap(True)
         stats_layout.addWidget(self.stats_label)
         layout.addWidget(stats_group)
@@ -275,6 +411,10 @@ class MainWindow(QMainWindow):
         self.chart = QChart()
         self.chart.setTitle("Операции за последние 7 дней")
         self.chart.legend().setVisible(False)
+        # фон графика в тон карточкам, сетка еле заметная
+        self.chart.setBackgroundBrush(QColor("#fffdf8"))
+        self.chart.setBackgroundPen(QColor("#fffdf8"))
+        self.chart.setTitleBrush(QColor("#6b6458"))
         self.chart.setAnimationOptions(QChart.AnimationOption.SeriesAnimations)
         self.chart_view = QChartView(self.chart)
         self.chart_view.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -362,12 +502,16 @@ class MainWindow(QMainWindow):
 
         axis_x = QBarCategoryAxis()
         axis_x.append([item["label"] for item in data])
+        axis_x.setLabelsColor(QColor("#6b6458"))
+        axis_x.setGridLineVisible(False)
         self.chart.addAxis(axis_x, Qt.AlignmentFlag.AlignBottom)
         series.attachAxis(axis_x)
 
         axis_y = QValueAxis()
         axis_y.setRange(0, max(1, max(counts) + 1))
         axis_y.setLabelFormat("%d")
+        axis_y.setLabelsColor(QColor("#6b6458"))
+        axis_y.setGridLineColor(QColor("#efe7d8"))
         axis_y.applyNiceNumbers()
         self.chart.addAxis(axis_y, Qt.AlignmentFlag.AlignLeft)
         series.attachAxis(axis_y)

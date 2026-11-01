@@ -102,8 +102,9 @@ class GalleryService:
         return result
 
     def export_csv(self, path):
-        """Сохранить каталог в CSV."""
+        """Сохранить каталог в CSV: все поля и строка с итогом."""
         artworks = self.storage.list_artworks()
+        total = sum(artwork.price for artwork in artworks)
         try:
             # utf-8-sig нужен, чтобы excel правильно открыл русские буквы
             with open(path, "w", newline="", encoding="utf-8-sig") as file:
@@ -113,11 +114,18 @@ class GalleryService:
                     "Оценка, руб.", "Статус", "Добавлено",
                 ])
                 for artwork in artworks:
+                    # число без пробелов между тысячами, иначе Excel
+                    # посчитает столбец текстом
                     writer.writerow([
                         artwork.artwork_id, artwork.title, artwork.author,
-                        artwork.year, artwork.style, artwork.price_text,
+                        artwork.year, artwork.style,
+                        f"{artwork.price:.2f}".replace(".", ","),
                         artwork.status, artwork.created,
                     ])
+                # итог отдельной строкой, чтобы не считать вручную
+                writer.writerow(["", "Итого", "", "", "",
+                                 f"{total:.2f}".replace(".", ","),
+                                 f"работ: {len(artworks)}", ""])
         except OSError as error:
             raise ExportError(f"не удалось сохранить файл: {error}") from error
         self.storage.add_activity("Экспорт", f"CSV, работ: {len(artworks)}")

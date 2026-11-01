@@ -85,3 +85,13 @@ def test_export_csv(service, tmp_path):
     assert "Утро в сосновом лесу" in text
     assert ";" in text
     assert service.activities()[-1].action == "Экспорт"
+
+
+def test_export_csv_total(service, tmp_path):
+    add(service, title="Работа 1", price=1000)
+    add(service, title="Работа 2", price=2500)
+    path = tmp_path / "gallery.csv"
+    service.export_csv(path)
+    lines = path.read_text(encoding="utf-8-sig").strip().splitlines()
+    assert len(lines) == 4
+    assert ";Итого;;;;3500,00;работ: 2;" in lines[-1]
