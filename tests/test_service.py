@@ -11,7 +11,8 @@ from gallery.exceptions import (
 
 def add(service, title="Утро в сосновом лесу", author="Иван Шишкин",
         style="Живопись", price=1200000, status="В экспозиции"):
-    return service.add_artwork(title, author, 1889, style, price, status)
+    return service.add_artwork(title, author, 1889, style, "Холст, масло",
+                               "139×213 см", price, status, "Ж-1052")
 
 
 def test_add_and_log(service):
@@ -94,4 +95,4 @@ def test_export_csv_total(service, tmp_path):
     service.export_csv(path)
     lines = path.read_text(encoding="utf-8-sig").strip().splitlines()
     assert len(lines) == 4
-    assert ";Итого;;;;3500,00;работ: 2;" in lines[-1]
+    assert ";Итого;;;;;;;3500,00;работ: 2;" in lines[-1]

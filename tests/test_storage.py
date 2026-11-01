@@ -4,7 +4,9 @@ from gallery.models import Artwork
 
 
 def artwork(title, author, style="Живопись", status="В экспозиции"):
-    return Artwork(title, author, 2020, style, 1000, status)
+    return Artwork(title=title, author=author, year=2020, style=style,
+                   technique="Печать", size="30×40 см", price=1000,
+                   status=status, inventory="Ф-10")
 
 
 def test_add_and_get(storage):

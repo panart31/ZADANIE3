@@ -28,14 +28,18 @@ def format_price(value):
 class Artwork:
     """Работа в галерее."""
 
-    def __init__(self, title, author, year, style, price,
-                 status="В запаснике", artwork_id=None, created=None):
+    def __init__(self, title, author, year, style, technique, size, price,
+                 status="В запаснике", inventory="", artwork_id=None,
+                 created=None):
         self.title = title
         self.author = author
         self.year = year
         self.style = style
+        self.technique = technique
+        self.size = size
         self.price = price
         self.status = status
+        self.inventory = inventory
         self.artwork_id = artwork_id
         self.created = created or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -69,6 +73,31 @@ class Artwork:
         if not (MIN_YEAR <= value <= MAX_YEAR):
             raise ValidationError(f"год должен быть от {MIN_YEAR} до {MAX_YEAR}")
         self._year = value
+
+    @property
+    def technique(self):
+        return self._technique
+
+    @technique.setter
+    def technique(self, value):
+        self._technique = self._check_optional(value, "техника", 80)
+
+    @property
+    def size(self):
+        return self._size
+
+    @size.setter
+    def size(self, value):
+        self._size = self._check_optional(value, "размер", 40)
+
+    @property
+    def inventory(self):
+        return self._inventory
+
+    @inventory.setter
+    def inventory(self, value):
+        # номер может быть пустым, если работа ещё не поставлена на учёт
+        self._inventory = self._check_optional(value, "инвентарный номер", 30)
 
     @property
     def style(self):
@@ -108,21 +137,37 @@ class Artwork:
     def price_text(self):
         return format_price(self.price)
 
-    # общая проверка названия и автора
+    # общая проверка текстовых полей
     @staticmethod
-    def _check_text(value, field):
+    def _check_text(value, field, limit=120):
         if not isinstance(value, str):
             raise ValidationError(f"{field} должен быть строкой")
         value = value.strip()
         if not value:
             raise ValidationError(f"{field} не может быть пустым")
-        if len(value) > 120:
-            raise ValidationError(f"{field} длиннее 120 символов")
+        if len(value) > limit:
+            raise ValidationError(f"{field} длиннее {limit} символов")
+        return value
+
+    @staticmethod
+    def _check_optional(value, field, limit):
+        # техника, размер и номер могут быть пустыми, но длину всё равно смотрим
+        if value is None:
+            value = ""
+        if not isinstance(value, str):
+            raise ValidationError(f"{field} должен быть строкой")
+        value = value.strip()
+        if len(value) > limit:
+            raise ValidationError(f"{field} длиннее {limit} символов")
         return value
 
     def __str__(self):
-        return (f"«{self.title}» — {self.author}, {self.year}, {self.style}, "
-                f"{self.price_text} руб. ({self.status})")
+        # пустые технику и размер в строку не выводим
+        extra = ", ".join(part for part in (self.technique, self.size) if part)
+        if extra:
+            extra = ", " + extra
+        return (f"«{self.title}» — {self.author}, {self.year}, {self.style}"
+                f"{extra}, {self.price_text} руб. ({self.status})")
 
     def __repr__(self):
         return (f"Artwork(id={self.artwork_id}, title={self.title!r}, "
@@ -133,6 +178,9 @@ class Artwork:
             return NotImplemented
         return (self.title == other.title and self.author == other.author
                 and self.year == other.year and self.style == other.style
+                and self.technique == other.technique
+                and self.size == other.size
+                and self.inventory == other.inventory
                 and self.price == other.price and self.status == other.status)
 
 

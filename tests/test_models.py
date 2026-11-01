@@ -12,8 +12,11 @@ def make_artwork(**changes):
         "author": "Иван Шишкин",
         "year": 1889,
         "style": "Живопись",
+        "technique": "Холст, масло",
+        "size": "139×213 см",
         "price": 1200000,
         "status": "В экспозиции",
+        "inventory": "Ж-1052",
     }
     data.update(changes)
     return Artwork(**data)
@@ -25,6 +28,9 @@ def test_valid_artwork():
     assert artwork.author == "Иван Шишкин"
     assert artwork.year == 1889
     assert artwork.style == "Живопись"
+    assert artwork.technique == "Холст, масло"
+    assert artwork.size == "139×213 см"
+    assert artwork.inventory == "Ж-1052"
     assert artwork.price == 1200000.0
     assert artwork.status == "В экспозиции"
     assert len(artwork.created) == 19
@@ -70,6 +76,22 @@ def test_bad_price():
     for value in (-1, float("nan"), float("inf"), "100"):
         with pytest.raises(ValidationError):
             make_artwork(price=value)
+
+
+def test_technique_and_size_optional():
+    artwork = make_artwork(technique="", size="")
+    assert artwork.technique == ""
+    # пустые поля в строку не попадают, лишних запятых нет
+    assert ", , " not in str(artwork)
+
+
+def test_long_optional_fields():
+    with pytest.raises(ValidationError):
+        make_artwork(technique="а" * 81)
+    with pytest.raises(ValidationError):
+        make_artwork(size="а" * 41)
+    with pytest.raises(ValidationError):
+        make_artwork(inventory="Ж" * 31)
 
 
 def test_unknown_style_and_status():

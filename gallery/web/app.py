@@ -74,13 +74,17 @@ def create_app(storage=None):
         author: str = Form(""),
         year: str = Form(""),
         style: str = Form(""),
+        technique: str = Form(""),
+        size: str = Form(""),
         price: str = Form(""),
         status: str = Form("В запаснике"),
+        inventory: str = Form(""),
     ):
         """Добавить работу из HTML-формы."""
         form = {
-            "title": title, "author": author, "year": year,
-            "style": style, "price": price, "status": status,
+            "title": title, "author": author, "year": year, "style": style,
+            "technique": technique, "size": size, "price": price,
+            "status": status, "inventory": inventory,
         }
         # форма приходит строками, поэтому числа переводим отдельно
         try:
@@ -92,7 +96,8 @@ def create_app(storage=None):
         except ValueError:
             return render(request, "оценка должна быть числом", 400, form)
         try:
-            service.add_artwork(title, author, year_value, style, price_value, status)
+            service.add_artwork(title, author, year_value, style, technique,
+                               size, price_value, status, inventory)
         except GalleryError as error:
             # ошибку показываем на той же странице, введённые поля сохраняем
             return render(request, str(error), 400, form)

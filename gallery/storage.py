@@ -95,8 +95,11 @@ class SQLiteStorage(Storage):
                     author TEXT NOT NULL,
                     year INTEGER NOT NULL,
                     style TEXT NOT NULL,
+                    technique TEXT NOT NULL DEFAULT '',
+                    size TEXT NOT NULL DEFAULT '',
                     price REAL NOT NULL,
                     status TEXT NOT NULL,
+                    inventory TEXT NOT NULL DEFAULT '',
                     created TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS activities (
@@ -107,6 +110,17 @@ class SQLiteStorage(Storage):
                 );
                 """
             )
+            self._add_missing_columns(conn)
+
+    @staticmethod
+    def _add_missing_columns(conn):
+        """Добавить новые столбцы в базу, которую создали раньше."""
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(artworks)")}
+        for name in ("technique", "size", "inventory"):
+            if name not in columns:
+                conn.execute(
+                    f"ALTER TABLE artworks ADD COLUMN {name} TEXT NOT NULL DEFAULT ''"
+                )
 
     @staticmethod
     def _to_artwork(row):
@@ -115,8 +129,11 @@ class SQLiteStorage(Storage):
             author=row["author"],
             year=row["year"],
             style=row["style"],
+            technique=row["technique"],
+            size=row["size"],
             price=row["price"],
             status=row["status"],
+            inventory=row["inventory"],
             artwork_id=row["id"],
             created=row["created"],
         )
@@ -134,10 +151,12 @@ class SQLiteStorage(Storage):
         with self._connect() as conn:
             cursor = conn.execute(
                 """INSERT INTO artworks
-                   (title, author, year, style, price, status, created)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                   (title, author, year, style, technique, size, price,
+                    status, inventory, created)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (artwork.title, artwork.author, artwork.year, artwork.style,
-                 artwork.price, artwork.status, artwork.created),
+                 artwork.technique, artwork.size, artwork.price,
+                 artwork.status, artwork.inventory, artwork.created),
             )
             return cursor.lastrowid
 
@@ -250,8 +269,11 @@ class PostgresStorage(Storage):
                     author TEXT NOT NULL,
                     year INTEGER NOT NULL,
                     style TEXT NOT NULL,
+                    technique TEXT NOT NULL DEFAULT '',
+                    size TEXT NOT NULL DEFAULT '',
                     price DOUBLE PRECISION NOT NULL,
                     status TEXT NOT NULL,
+                    inventory TEXT NOT NULL DEFAULT '',
                     created TEXT NOT NULL
                 )
                 """
@@ -266,6 +288,12 @@ class PostgresStorage(Storage):
                 )
                 """
             )
+            # база в docker-томе могла остаться от старой версии
+            for name in ("technique", "size", "inventory"):
+                conn.execute(
+                    f"ALTER TABLE artworks ADD COLUMN IF NOT EXISTS "
+                    f"{name} TEXT NOT NULL DEFAULT ''"
+                )
 
     @staticmethod
     def _to_artwork(row):
@@ -274,8 +302,11 @@ class PostgresStorage(Storage):
             author=row["author"],
             year=row["year"],
             style=row["style"],
+            technique=row["technique"],
+            size=row["size"],
             price=row["price"],
             status=row["status"],
+            inventory=row["inventory"],
             artwork_id=row["id"],
             created=row["created"],
         )
@@ -293,10 +324,12 @@ class PostgresStorage(Storage):
         with self._connect() as conn:
             row = conn.execute(
                 """INSERT INTO artworks
-                   (title, author, year, style, price, status, created)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                   (title, author, year, style, technique, size, price,
+                    status, inventory, created)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
                 (artwork.title, artwork.author, artwork.year, artwork.style,
-                 artwork.price, artwork.status, artwork.created),
+                 artwork.technique, artwork.size, artwork.price,
+                 artwork.status, artwork.inventory, artwork.created),
             ).fetchone()
         return row["id"]
 

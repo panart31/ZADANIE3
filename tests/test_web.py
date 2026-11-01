@@ -20,8 +20,11 @@ def add_form(title="Утро в сосновом лесу", author="Иван Ш�
         "author": author,
         "year": "1889",
         "style": "Живопись",
+        "technique": "Холст, масло",
+        "size": "139×213 см",
         "price": "1200000,50",
         "status": "В экспозиции",
+        "inventory": "Ж-1052",
     }
 
 
@@ -50,7 +53,8 @@ def test_add_invalid(client):
 
 def test_status_and_delete(client):
     client.app.state.service.add_artwork(
-        "Работа", "Автор", 2020, "Графика", 1000, "В запаснике"
+        "Работа", "Автор", 2020, "Графика", "Тушь", "30×40 см", 1000,
+        "В запаснике", "Г-14"
     )
     response = client.post(
         "/artworks/1/status", data={"status": "В экспозиции"}, follow_redirects=True

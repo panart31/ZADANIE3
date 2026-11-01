@@ -40,7 +40,7 @@
                 </label>
                 <label>Год
                     <input type="number" name="year" min="1000" max="{{ max_year }}" required
-                           value="{{ form.get('year', 2024) }}">
+                           value="{{ form.get('year', max_year) }}">
                 </label>
                 <label>Стиль
                     <select name="style">
@@ -48,6 +48,21 @@
                         <option value="{{ style }}" {% if form.get('style') == style %}selected{% endif %}>{{ style }}</option>
                         {% endfor %}
                     </select>
+                </label>
+                <label>Техника
+                    <input type="text" name="technique" maxlength="80" required
+                           placeholder="холст, масло"
+                           value="{{ form.get('technique', '') }}">
+                </label>
+                <label>Размер
+                    <input type="text" name="size" maxlength="40" required
+                           placeholder="80×60 см"
+                           value="{{ form.get('size', '') }}">
+                </label>
+                <label>Инвентарный номер
+                    <input type="text" name="inventory" maxlength="30"
+                           placeholder="например, Ж-1042"
+                           value="{{ form.get('inventory', '') }}">
                 </label>
                 <label>Оценка, руб.
                     <input type="text" name="price" inputmode="decimal" required
@@ -80,6 +95,7 @@
                         <th>Автор</th>
                         <th>Год</th>
                         <th>Стиль</th>
+                        <th>Техника</th>
                         <th>Оценка, руб.</th>
                         <th>Статус</th>
                         <th></th>
@@ -89,10 +105,14 @@
                     {% for artwork in artworks %}
                     <tr>
                         <td>{{ artwork.artwork_id }}</td>
-                        <td><strong>{{ artwork.title }}</strong></td>
+                        <td>
+                            <strong>{{ artwork.title }}</strong>
+                            <div class="meta">{{ artwork.size }} · инв. {{ artwork.inventory or '—' }}</div>
+                        </td>
                         <td>{{ artwork.author }}</td>
                         <td>{{ artwork.year }}</td>
                         <td>{{ artwork.style }}</td>
+                        <td>{{ artwork.technique }}</td>
                         <td class="price">{{ artwork.price_text }}</td>
                         <td><span class="status {{ 'on' if artwork.status == 'В экспозиции' else 'off' }}">{{ artwork.status }}</span></td>
                         <td class="actions">

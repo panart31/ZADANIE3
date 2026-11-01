@@ -19,9 +19,12 @@ class GalleryService:
     def __init__(self, storage):
         self.storage = storage
 
-    def add_artwork(self, title, author, year, style, price, status="В запаснике"):
+    def add_artwork(self, title, author, year, style, technique, size, price,
+                    status="В запаснике", inventory=""):
         """Добавить работу и записать действие в журнал."""
-        artwork = Artwork(title, author, year, style, price, status)
+        artwork = Artwork(title=title, author=author, year=year, style=style,
+                          technique=technique, size=size, price=price,
+                          status=status, inventory=inventory)
         # одинаковые название и автор считаем дубликатом
         if self.storage.find_by_title_author(artwork.title, artwork.author):
             raise DuplicateArtworkError("такая работа уже есть в каталоге")
@@ -110,20 +113,22 @@ class GalleryService:
             with open(path, "w", newline="", encoding="utf-8-sig") as file:
                 writer = csv.writer(file, delimiter=";")
                 writer.writerow([
-                    "ID", "Название", "Автор", "Год", "Стиль",
-                    "Оценка, руб.", "Статус", "Добавлено",
+                    "ID", "Название", "Автор", "Год", "Стиль", "Техника",
+                    "Размер", "Инв. номер", "Оценка, руб.", "Статус",
+                    "Добавлено",
                 ])
                 for artwork in artworks:
                     # число без пробелов между тысячами, иначе Excel
                     # посчитает столбец текстом
                     writer.writerow([
                         artwork.artwork_id, artwork.title, artwork.author,
-                        artwork.year, artwork.style,
+                        artwork.year, artwork.style, artwork.technique,
+                        artwork.size, artwork.inventory,
                         f"{artwork.price:.2f}".replace(".", ","),
                         artwork.status, artwork.created,
                     ])
                 # итог отдельной строкой, чтобы не считать вручную
-                writer.writerow(["", "Итого", "", "", "",
+                writer.writerow(["", "Итого", "", "", "", "", "", "",
                                  f"{total:.2f}".replace(".", ","),
                                  f"работ: {len(artworks)}", ""])
         except OSError as error:
