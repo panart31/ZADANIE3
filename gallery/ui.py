@@ -10,11 +10,10 @@ from PySide6.QtCharts import (
     QValueAxis,
 )
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QFont, QPainter, QPalette
+from PySide6.QtGui import QAction, QColor, QFont, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
-    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -27,7 +26,6 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSizeGrip,
-    QSpinBox,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -36,7 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from .exceptions import GalleryError
-from .models import MAX_YEAR, STYLES, STATUSES
+from .models import MAX_YEAR, MIN_YEAR, STYLES, STATUSES
 
 
 def light_palette():
@@ -116,19 +114,25 @@ QGroupBox::title {
     padding: 0 6px;
     color: #6b6458;
 }
-QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {
+QLineEdit, QComboBox {
     background: #fffdf8;
     border: 1px solid #d8d0c1;
     border-radius: 7px;
     padding: 6px 8px;
     selection-background-color: #cfe2d9;
 }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+QLineEdit:focus, QComboBox:focus {
     border: 1px solid #2f5d50;
 }
-QComboBox::drop-down, QSpinBox::up-button, QDoubleSpinBox::up-button {
+QComboBox {
+    padding-right: 26px;
+}
+QComboBox::drop-down {
     border: none;
-    width: 18px;
+    width: 26px;
+}
+QComboBox::down-arrow {
+    image: none;
 }
 QPushButton {
     background: #fffdf8;
@@ -273,6 +277,29 @@ QToolTip {
     padding: 4px 8px;
 }
 """
+
+
+class ChoiceBox(QComboBox):
+    """Список выбора со своей стрелкой: со стилями стандартная не рисуется."""
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor("#6b6458"), 1.4))
+        x = self.width() - 17
+        y = self.height() / 2 - 2
+        # галочка из двух отрезков
+        painter.drawLine(x, y, x + 4, y + 4)
+        painter.drawLine(x + 4, y + 4, x + 8, y)
+        painter.end()
+
+    def wheelEvent(self, event):
+        """Колесом год не переключаем, пока список не в фокусе."""
+        if self.hasFocus():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
 
 
 class TitleBar(QWidget):
@@ -440,35 +467,46 @@ class MainWindow(QMainWindow):
         self.author_edit = QLineEdit()
         self.author_edit.setPlaceholderText("Фамилия и имя художника")
         self.author_edit.setMinimumWidth(190)
+        self.inventory_edit = QLineEdit()
+        self.inventory_edit.setPlaceholderText("например, Ж-1042")
         first.addRow("Название", self.title_edit)
         first.addRow("Автор", self.author_edit)
+        first.addRow("Инв. номер", self.inventory_edit)
         row.addLayout(first)
 
         second = QFormLayout()
         second.setSpacing(6)
-        self.year_spin = QSpinBox()
-        self.year_spin.setRange(1000, MAX_YEAR)
-        self.year_spin.setValue(2024)
-        self.style_combo = QComboBox()
+        self.year_combo = ChoiceBox()
+        # в списке только реальные годы выставки, а не любые числа
+        self.year_combo.addItems([str(y) for y in range(MAX_YEAR, MIN_YEAR - 1, -1)])
+        self.year_combo.setCurrentText(str(MAX_YEAR))
+        self.year_combo.setMaxVisibleItems(11)
+        self.year_combo.setMinimumWidth(110)
+        self.style_combo = ChoiceBox()
         self.style_combo.addItems(STYLES)
         self.style_combo.setMinimumWidth(160)
-        second.addRow("Год", self.year_spin)
+        self.technique_edit = QLineEdit()
+        self.technique_edit.setPlaceholderText("холст, масло")
+        self.technique_edit.setMinimumWidth(160)
+        second.addRow("Год", self.year_combo)
         second.addRow("Стиль", self.style_combo)
+        second.addRow("Техника", self.technique_edit)
         row.addLayout(second)
 
         third = QFormLayout()
         third.setSpacing(6)
-        self.price_spin = QDoubleSpinBox()
-        self.price_spin.setRange(0, 1_000_000_000)
-        self.price_spin.setDecimals(2)
-        self.price_spin.setSingleStep(1000)
-        self.price_spin.setSuffix(" руб.")
-        self.price_spin.setGroupSeparatorShown(True)
-        self.price_spin.setMinimumWidth(150)
-        self.status_combo = QComboBox()
+        # сумма обычным полем ввода: стрелки у счётчика только мешают
+        self.price_edit = QLineEdit()
+        self.price_edit.setPlaceholderText("например, 1200000")
+        self.price_edit.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.price_edit.setMinimumWidth(150)
+        self.status_combo = ChoiceBox()
         self.status_combo.addItems(STATUSES)
         self.status_combo.setCurrentText("В запаснике")
-        third.addRow("Оценка", self.price_spin)
+        self.size_edit = QLineEdit()
+        self.size_edit.setPlaceholderText("80×60 см")
+        third.addRow("Размер", self.size_edit)
+        third.addRow("Оценка, руб.", self.price_edit)
         third.addRow("Статус", self.status_combo)
         row.addLayout(third)
 
@@ -491,7 +529,7 @@ class MainWindow(QMainWindow):
 
         filters = QHBoxLayout()
         filters.addWidget(QLabel("Стиль:"))
-        self.filter_style = QComboBox()
+        self.filter_style = ChoiceBox()
         self.filter_style.addItem("Все стили")
         self.filter_style.addItems(STYLES)
         self.filter_style.currentTextChanged.connect(self.refresh_table)
@@ -509,9 +547,10 @@ class MainWindow(QMainWindow):
         filters.addWidget(self.search_edit, 1)
         layout.addLayout(filters)
 
-        self.table = QTableWidget(0, 7)
+        self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels([
-            "ID", "Название", "Автор", "Год", "Стиль", "Оценка, руб.", "Статус",
+            "ID", "Название", "Автор", "Год", "Стиль", "Техника",
+            "Оценка, руб.", "Статус",
         ])
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -522,13 +561,13 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         # служебные колонки фиксированы, название и автор растягиваются
-        widths = {0: 58, 3: 72, 4: 150, 5: 125, 6: 140}
+        widths = {0: 46, 3: 56, 4: 118, 5: 132, 6: 112, 7: 112}
         for column, width in widths.items():
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             self.table.setColumnWidth(column, width)
         # текст в заголовках по левому краю, числа — по правому, как в ячейках
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        for column in (0, 3, 5):
+        for column in (0, 3, 6):
             item = self.table.horizontalHeaderItem(column)
             item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(self.table, 1)
@@ -622,14 +661,18 @@ class MainWindow(QMainWindow):
                 artwork.author,
                 str(artwork.year),
                 artwork.style,
+                artwork.technique,
                 artwork.price_text,
                 artwork.status,
             ]
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
-                if column in (0, 3, 5):
+                if column in (0, 3, 6):
                     item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                if column == 6:
+                if column == 1:
+                    # размер и номер видны во всплывающей подсказке
+                    item.setToolTip(f"{artwork.size}, инв. номер {artwork.inventory or '—'}")
+                if column == 7:
                     # статусы различаем цветом, чтобы таблица читалась быстрее
                     color = "#2f6b4f" if artwork.status == "В экспозиции" else "#8a6d3b"
                     item.setForeground(QColor(color))
@@ -696,16 +739,30 @@ class MainWindow(QMainWindow):
         item = self.table.item(row, 0)
         return int(item.text()) if item else None
 
+    def read_price(self):
+        """Сумма из поля ввода; пустое поле считаем нулём."""
+        text = self.price_edit.text().replace(" ", "").replace("\u00a0", "").replace(",", ".")
+        if not text:
+            return 0.0
+        try:
+            return float(text)
+        except ValueError:
+            raise GalleryError("оценка должна быть числом")
+
     def add_artwork(self):
         """Прочитать форму и добавить работу в каталог."""
         try:
+            price = self.read_price()
             artwork = self.service.add_artwork(
                 self.title_edit.text(),
                 self.author_edit.text(),
-                self.year_spin.value(),
+                int(self.year_combo.currentText()),
                 self.style_combo.currentText(),
-                self.price_spin.value(),
+                self.technique_edit.text(),
+                self.size_edit.text(),
+                price,
                 self.status_combo.currentText(),
+                self.inventory_edit.text(),
             )
         except GalleryError as error:
             QMessageBox.warning(self, "Ошибка", str(error))
@@ -774,8 +831,11 @@ class MainWindow(QMainWindow):
         """Очистить поля формы."""
         self.title_edit.clear()
         self.author_edit.clear()
-        self.year_spin.setValue(2024)
-        self.price_spin.setValue(0)
+        self.technique_edit.clear()
+        self.size_edit.clear()
+        self.inventory_edit.clear()
+        self.year_combo.setCurrentText(str(MAX_YEAR))
+        self.price_edit.clear()
         self.title_edit.setFocus()
 
     def show_about(self):
